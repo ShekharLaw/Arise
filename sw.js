@@ -2,7 +2,7 @@
    1) Offline cache (app shell + fonts)
    2) Notifications: click handling, push, periodic background check
    Bump VERSION whenever you change any cached file. */
-const VERSION = 'the-system-v3';
+const VERSION = 'the-system-v4';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'manifest.json',
   'icons/icon.svg', 'icons/favicon.ico', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
