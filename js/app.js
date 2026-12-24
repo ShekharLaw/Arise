@@ -153,6 +153,41 @@ e.textContent=`[WARNING: PENALTY QUEST] in ${p(Math.floor(s/3600))}:${p(Math.flo
 function lay(ev){ev.sort((a,b)=>a.s-b.s);let cur=null;const cl=[];
 ev.forEach(e=>{if(!cur||e.s>=cur.end){cur={end:e.e,l:[],it:[]};cl.push(cur)}let i=cur.l.findIndex(x=>x<=e.s);if(i<0){i=cur.l.length;cur.l.push(0)}cur.l[i]=e.e;e.i=i;cur.it.push(e);cur.end=Math.max(cur.end,e.e)});
 cl.forEach(c=>c.it.forEach(e=>e.n=c.l.length))}
+/* JSON import / export */
+const RPT={core:'core',daily:'daily',days:'days',once:'once'};
+function saveFile(name,data){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+function outT(t){const r=t.core?'core':t.on?'once':t.days.length===7?'daily':'days',o={title:t.title,note:t.note||'',start:t.start,end:t.end,attribute:t.attr||'',stat:t.stat||'',repeat:r};if(r==='days')o.days=t.days.map(i=>DN[i]);if(r==='once')o.date=t.on;return o}
+function sampleJSON(){const b={note:'',stat:'STR',attribute:'Strength'};saveFile('the-system-import-format.json',{tasks:[
+Object.assign({},b,{title:'Push-ups',note:'20 push-ups',start:'06:00',end:'06:30',repeat:'core'}),
+{title:'Read a book',note:'10 pages',start:'21:00',end:'21:30',attribute:'Intelligence',stat:'INT',repeat:'daily'},
+Object.assign({},b,{title:'Gym',start:'18:00',end:'19:00',repeat:'days',days:['Mon','Wed','Fri']}),
+{title:'Call a friend',note:'',start:'17:00',end:'17:30',attribute:'Social',stat:'CHA',repeat:'once',date:dk()}]})}
+function expT(all){if(!all&&!S.tasks.length)return toast('[ERROR] No tasks to download');
+const data={tasks:S.tasks.map(t=>all?Object.assign({id:t.id},outT(t)):outT(t))};
+if(all){const p=Object.assign({},S);delete p.tasks;data.progress=p}
+saveFile(`the-system-${all?'tasks-progress':'tasks'}-${dk()}.json`,data);toast('<b>[DATA]</b> Download started')}
+function readT(x,i){const bad=m=>{throw new Error(`Task ${i+1}: ${m}`)};
+if(!x||typeof x!=='object')bad('not a task object');
+const str=v=>typeof v==='string'?v.trim():'',title=str(x.title);if(!title)bad('title is missing');
+const time=(v,n)=>{const m=/^(\d{1,2}):(\d{2})$/.exec(str(v));if(!m||m[1]>23||m[2]>59)bad(n+' must be 24-hour HH:MM');return m[1].padStart(2,'0')+':'+m[2]};
+const start=time(x.start,'start'),end=time(x.end,'end');if(end<=start)bad('end must be after start');
+const r=RPT[str(x.repeat).toLowerCase()||'daily'];if(!r)bad('repeat must be core, daily, days or once');
+let days=[0,1,2,3,4,5,6];
+if(r==='days'){days=[...new Set((Array.isArray(x.days)?x.days:[]).map(v=>{const n=DN.findIndex(d=>d.toLowerCase()===String(v).slice(0,3).toLowerCase());if(n<0)bad('unknown day "'+v+'"');return n}))].sort();if(!days.length)bad('days is empty')}
+let stat=x.stat==null?'INT':str(x.stat).toUpperCase();if(stat){stat=STATS.find(s=>s===stat||SL[s]===stat);if(!stat)bad('stat must be STR, INT, SEN, CHA or empty')}
+const t={title,note:str(x.note),start,end,attr:str(x.attribute),stat,core:r==='core',days};
+if(r==='once'){const d=str(x.date)||dk();if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||dk(pd(d))!==d)bad('date must be YYYY-MM-DD');t.on=d}
+return t}
+function addTasks(data){const list=Array.isArray(data)?data:data&&data.tasks;if(!Array.isArray(list)||!list.length)throw new Error('No tasks found in this file');
+const items=list.map(readT),key=t=>JSON.stringify([t.title,t.start,t.end,!!t.core,t.on||'',t.on?'':t.days]),have=new Set(S.tasks.map(key)),stamp=Date.now();let n=0;
+items.forEach((t,i)=>{let a=S.attrs.find(y=>y.n.toLowerCase()===t.attr.toLowerCase());
+if(!a&&t.attr){a={n:t.attr,v:0,c:PAL2[S.attrs.length%PAL2.length]};S.attrs.push(a)}
+t.attr=(a||S.attrs[0]).n;const k=key(t);if(have.has(k))return;have.add(k);S.tasks.push(Object.assign(t,{id:'t'+stamp+'_'+i}));n++});
+return{n,skip:items.length-n}}
+function impT(){const f=document.createElement('input');f.type='file';f.accept='.json,application/json';
+f.onchange=async()=>{const file=f.files[0];if(!file)return;try{let data;const text=await file.text();try{data=JSON.parse(text.replace(/^\uFEFF/,''))}catch(e){throw new Error('This file is not valid JSON')}
+const r=addTasks(data);save();render();toast(`<b>[IMPORT]</b> ${r.n} tasks added${r.skip?' · '+r.skip+' duplicates skipped':''}`)}catch(e){toast('<b>[IMPORT FAILED]</b> '+esc(e.message))}};
+impT.f=f;f.click()}
 function renderSet(){const o=$('#set');o.classList.remove('an');if(!so){o.style.display='none';return}
 const sc=$('#tl'),st=sc?sc.scrollTop:null,d=pd(sd),f=new Date(d.getFullYear(),d.getMonth(),1),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
 let wk=DN.map(x=>`<small>${x[0]}</small>`).join('')+'<span></span>'.repeat(f.getDay());for(let i=1;i<=dim;i++){const k=dk(new Date(d.getFullYear(),d.getMonth(),i));wk+=`<b class="${k===sd?'on':''} ${k===dk()?'td':''}" onclick="sd='${k}';renderSet()">${i}</b>`}
@@ -167,7 +202,7 @@ ${ZB()}<div class="tl" id="tl"><div class="in" style="height:${24*HH}px;width:${
 <div class="p"><h2>[MONEY]</h2><small>Balance</small><div class="big">${rs(S.money)}</div><div class="f" style="margin-top:10px"><input id="ma" class="w" type="number" inputmode="decimal" min="0" placeholder="Amount" style="width:100%"><button class="pr" onclick="mon(1)">+ Add</button><button class="x" onclick="mon(-1)">− Remove</button></div></div>
 <div class="p"><h2>[THEME]</h2><div class="sw">${Object.keys(TH).map(n=>`<button class="${(S.th||'Blue')===n?'on':''}" style="border-color:${TH[n].a}" onclick="setTh('${n}')"><span class="dot" style="background:${TH[n].a}"></span>${n}</button>`).join('')}</div></div>
 <div class="p"><h2>[PROFILE]</h2><div class="f"><label class="w"><small>Player name</small><input id="pn" style="width:100%" value="${esc(S.name)}"></label><label class="w"><small>Title</small><input id="pt" style="width:100%" value="${esc(S.title)}"></label><label class="w"><small>Quote</small><input id="pq" style="width:100%" value="${esc(S.q)}"></label><label class="w"><small>Penalty when daily quests are missed</small><input id="pp" style="width:100%" value="${esc(S.penalty)}"></label><label class="w"><small>Currency symbol</small><input id="pc" style="width:100%" maxlength="3" value="${esc(S.cur)}"></label><button class="pr w" onclick="saveP()">Save profile</button></div></div>
-<div class="p"><h2>[DATA]</h2><small>Everything is stored only on this device. Clearing browser data erases it.</small><button class="x w" style="margin-top:10px;width:100%" onclick="resetAll()">Reset all data</button></div>
+<div class="p"><h2>[DATA]</h2><small>Everything is stored only on this device. Clearing browser data erases it.</small><div class="f" style="margin-top:10px"><button class="pr" onclick="impT()">Import JSON</button><button onclick="sampleJSON()">Download format</button><button onclick="expT()">Download tasks</button><button onclick="expT(1)">Tasks + progress</button><button class="x w" onclick="resetAll()">Reset all data</button></div></div>
 <div class="p"><h2>[ATTRIBUTES]</h2><div class="f"><div class="arow"><input id="aa" placeholder="New attribute">${colBtn('ac',PAL2[S.attrs.length%PAL2.length])}</div><button class="w" onclick="addA()">Add attribute</button></div>
 ${S.attrs.map((a,i)=>`<div class="r" style="cursor:default"><span class="dot" style="background:${col(a.n)}"></span><b style="flex:1">${esc(a.n)} (${a.v})</b><button class="x" onclick="delA(${i})">✕</button></div>`).join('')}</div>
 <div class="p"><h2>[ALERTS]</h2><small id="al" style="color:var(--tx)">${alStat()}</small><small style="margin-top:6px">Alerts fire at each task's start time. Install the app (browser menu, Add to Home screen), allow notifications, and set the browser's battery use to Unrestricted. When the app is fully closed, delivery depends on your phone and browser and can be delayed or skipped.</small><div class="f" style="margin-top:10px"><button class="pr" onclick="alerts()">Enable alerts</button><button onclick="testAlert()">Send test alert</button>${ipEv?'<button class="w" onclick="installApp()">Install app</button>':''}</div></div></div>
